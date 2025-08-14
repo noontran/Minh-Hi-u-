@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minh Hiếu🍏</title>
+<style>
+:root {
+  --bg: #0f1115; --card: #151821; --text: #e6e9ef; --muted: #9aa3b2;
+  --accent: #4c8bf5; --ring: rgba(76,139,245,.35);
+}
+body {
+  margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text);
+  display: flex; justify-content: center; padding: 20px;
+}
+.container { width: 100%; max-width: 600px }
+.card {
+  background: var(--card); padding: 20px; border-radius: 12px;
+  box-shadow: 0 4px 25px rgba(0,0,0,.4); margin-bottom: 16px;
+}
+.title { margin: 0 0 8px; font-size: 20px; font-weight: bold }
+.subtitle { margin: 0 0 16px; color: var(--muted) }
+.input, .btn, .chip {
+  border: none; outline: none; border-radius: 8px; padding: 10px 14px; font-size: 14px;
+}
+.input { width: 100%; background: #0d1016; color: var(--text); border: 1px solid rgba(255,255,255,.1) }
+.btn {
+  background: var(--accent); color: white; font-weight: bold; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn:disabled { opacity: 0.6; cursor: not-allowed }
+.toggle {
+  display: flex; justify-content: space-between; align-items: center; padding: 10px;
+  background: #0d1016; border-radius: 8px; margin-bottom: 10px;
+}
+.switch { position: relative; width: 50px; height: 26px }
+.switch input { display: none }
+.track {
+  position: absolute; inset: 0; background: #2a3247; border-radius: 999px; transition: 0.3s;
+}
+.thumb {
+  position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+  background: white; border-radius: 50%; transition: 0.3s;
+}
+.switch input:checked + .track { background: var(--accent) }
+.switch input:checked + .track + .thumb { left: 27px }
+.filebox {
+  background: #0d1016; padding: 10px; border: 1px dashed rgba(255,255,255,.2);
+  border-radius: 8px; display: flex; align-items: center; justify-content: space-between;
+}
+.file-name { color: var(--muted); font-size: 14px }
+input[type=file] { display: none }
+.log-box {
+  background: #0d1016; padding: 10px; border-radius: 8px; height: 150px; overflow-y: auto;
+  font-family: monospace; font-size: 13px; border: 1px solid rgba(255,255,255,.1);
+}
+.log-line { margin: 2px 0 }
+.log-time { color: var(--muted) }
+.log-text { margin-left: 5px }
+
+/* Loading overlay */
+.overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 999; color: white; font-size: 18px; gap: 20px; display: none;
+}
+.progress {
+  width: 80%; height: 14px; background: rgba(255,255,255,0.15); border-radius: 8px; overflow: hidden;
+}
+.progress-bar {
+  height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), #7aa7ff);
+  transition: width 0.2s ease;
+}
+.spinner {
+  width: 28px; height: 28px; border: 3px solid rgba(255,255,255,.3);
+  border-top-color: white; border-radius: 50%; animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg) } }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Login -->
+  <div id="loginCard" class="card">
+    <h1 class="title">Đăng nhập</h1>
+    <p class="subtitle">Nhập mật khẩu để mở menu</p>
+    <input id="pw" class="input" type="password" placeholder="Mật khẩu...">
+    <button id="btnLogin" class="btn" style="margin-top:10px">Đăng nhập</button>
+  </div>
+
+  <!-- Menu -->
+  <div id="menuCard" class="card" style="display:none">
+    <h1 class="title">Menu chức năng</h1>
+
+    <div class="toggle">
+      <span>Nhẹ tâm</span>
+      <label class="switch">
+        <input type="checkbox" id="togSmooth">
+        <span class="track"></span>
+        <span class="thumb"></span>
+      </label>
+    </div>
+
+    <div class="toggle">
+      <span>Tâm ảo</span>
+      <label class="switch">
+        <input type="checkbox" id="togCrosshair">
+        <span class="track"></span>
+        <span class="thumb"></span>
+      </label>
+    </div>
+
+    <div class="filebox" style="margin-top:10px">
+      <span id="fileName" class="file-name">Chưa chọn file</span>
+      <label class="chip btn" for="fileInput">Chọn file</label>
+      <input id="fileInput" type="file">
+    </div>
+
+    <button id="btnRun" class="btn" style="margin-top:10px">Chạy</button>
+  </div>
+
+  <!-- Log -->
+  <div id="logCard" class="card" style="display:none">
+    <h2 class="title">Bảng log</h2>
+    <div id="logBox" class="log-box"></div>
+  </div>
+
+</div>
+
+<!-- Loading overlay -->
+<div id="overlay" class="overlay">
+  <div class="spinner"></div>
+  <div id="overlayText">Đang chạy...</div>
+  <div class="progress">
+    <div id="progressBar" class="progress-bar"></div>
+  </div>
+</div>
+
+<script>
+const PASSWORD = "MinhHieu123";
+const logBox = document.getElementById("logBox");
+const overlay = document.getElementById("overlay");
+const overlayText = document.getElementById("overlayText");
+const progressBar = document.getElementById("progressBar");
+
+function addLog(text) {
+  const time = new Date().toLocaleTimeString();
+  const line = document.createElement("div");
+  line.className = "log-line";
+  line.innerHTML = `<span class="log-time">[${time}]</span><span class="log-text">${text}</span>`;
+  logBox.appendChild(line);
+  logBox.scrollTop = logBox.scrollHeight;
+}
+
+function fakeCommand(cmd, delay=800) {
+  return new Promise(res => {
+    addLog(`Chạy lệnh: ${cmd}`);
+    setTimeout(() => {
+      addLog(`Hoàn tất: ${cmd}`);
+      res();
+    }, delay);
+  });
+}
+
+function showOverlay() { overlay.style.display = "flex"; }
+function hideOverlay() { overlay.style.display = "none"; progressBar.style.width = "0%"; }
+
+async function runWithProgress(steps) {
+  showOverlay();
+  let progress = 0;
+  for (const step of steps) {
+    overlayText.textContent = step.text;
+    await fakeCommand(step.cmd);
+    progress += step.percent;
+    progressBar.style.width = progress + "%";
+    await new Promise(r => setTimeout(r, 300));
+  }
+  hideOverlay();
+}
+
+// Login
+document.getElementById("btnLogin").addEventListener("click", () => {
+  const pw = document.getElementById("pw").value;
+  if (pw === PASSWORD) {
+    document.getElementById("loginCard").style.display = "none";
+    document.getElementById("menuCard").style.display = "";
+    document.getElementById("logCard").style.display = "";
+    addLog("Đăng nhập thành công");
+  } else {
+    alert("Sai mật khẩu!");
+  }
+});
+
+// Toggle actions
+document.getElementById("togSmooth").addEventListener("change", e => {
+  if (e.target.checked) fakeCommand("Bật nhẹ tâm");
+  else fakeCommand("Tắt nhẹ tâm");
+});
+
+document.getElementById("togCrosshair").addEventListener("change", e => {
+  if (e.target.checked) fakeCommand("Bật tâm ảo");
+  else fakeCommand("Tắt tâm ảo");
+});
+
+// File select
+document.getElementById("fileInput").addEventListener("change", e => {
+  const file = e.target.files[0];
+  document.getElementById("fileName").textContent = file ? file.name : "Chưa chọn file";
+  if (file) addLog(`Đã chọn file: ${file.name}`);
+});
+
+// Run button
+document.getElementById("btnRun").addEventListener("click", async () => {
+  await runWithProgress([
+    { text: "Đang xử lý dữ liệu...", cmd: "Xử lý dữ liệu", percent: 30 },
+    { text: "Áp dụng cấu hình...", cmd: "Áp dụng cấu hình", percent: 40 },
+    { text: "Khởi động game...", cmd: "Khởi động game", percent: 30 }
+  ]);
+  addLog("Tác vụ hoàn tất!");
+});
+</script>
+</body>
+</html>
